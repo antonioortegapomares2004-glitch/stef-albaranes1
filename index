@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STEF · Gestión de Albaranes</title>
+<style>
+:root {
+  --bg:#f0f2f7;--sidebar-bg:#0d1526;--sidebar-border:rgba(255,255,255,.07);--sidebar-text:#8898b0;
+  --card:#fff;--border:#e4e8f0;--text:#111827;--text-muted:#6b7280;
+  --primary:#1a56db;--primary-hover:#1443b0;--primary-light:#eff6ff;
+  --danger:#dc2626;--danger-hover:#b91c1c;--success:#059669;
+  --pending-bg:#fef3c7;--pending-text:#92400e;--resolved-bg:#d1fae5;--resolved-text:#065f46;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.05);
+  --shadow-md:0 4px 6px -1px rgba(0,0,0,.07),0 2px 4px -1px rgba(0,0,0,.05);
+  --shadow-lg:0 20px 25px -5px rgba(0,0,0,.1),0 10px 10px -5px rgba(0,0,0,.04);
+  --radius:8px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--text);display:flex;min-height:100vh;font-size:14px;line-height:1.5}
+
+/* LOADER */
+#loader{position:fixed;inset:0;background:#0d1526;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;color:#fff;transition:opacity .4s}
+#loader.hidden{opacity:0;pointer-events:none}
+.loader-spin{width:44px;height:44px;border:3px solid rgba(255,255,255,.15);border-top-color:#1a56db;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:18px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loader-title{font-size:16px;font-weight:700;margin-bottom:6px}
+.loader-sub{font-size:13px;color:rgba(255,255,255,.5)}
+
+/* SIDEBAR */
+#sidebar{width:248px;min-height:100vh;background:var(--sidebar-bg);display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:100;overflow-y:auto}
+.sidebar-brand{padding:22px 20px 18px;border-bottom:1px solid var(--sidebar-border);display:flex;align-items:center;gap:10px}
+.brand-logo{width:36px;height:36px;background:var(--primary);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;color:#fff;flex-shrink:0}
+.brand-name{font-size:18px;font-weight:800;color:#fff;letter-spacing:2px}
+.brand-sub{font-size:10px;color:var(--sidebar-text);letter-spacing:.5px;margin-top:1px}
+.nav-section{padding:20px 0 8px}
+.nav-section-label{padding:0 18px 6px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:rgba(136,152,176,.5)}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 18px;cursor:pointer;color:var(--sidebar-text);font-size:13.5px;font-weight:500;transition:all .15s;border-left:3px solid transparent;user-select:none}
+.nav-item:hover{background:rgba(255,255,255,.05);color:#e2e8f0}
+.nav-item.active{background:rgba(26,86,219,.18);color:#fff;border-left-color:var(--primary)}
+.nav-item .ni{width:18px;height:18px;flex-shrink:0;opacity:.8}
+.nav-item.active .ni{opacity:1}
+.sidebar-footer{margin-top:auto;padding:14px 18px;border-top:1px solid var(--sidebar-border);font-size:11px;color:rgba(136,152,176,.4)}
+
+/* MAIN */
+#main{margin-left:248px;flex:1;display:flex;flex-direction:column;min-height:100vh}
+.topbar{background:var(--card);border-bottom:1px solid var(--border);padding:0 32px;height:60px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
+.topbar-title{font-size:17px;font-weight:700}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.topbar-date{font-size:13px;color:var(--text-muted);background:var(--bg);padding:5px 12px;border-radius:20px;border:1px solid var(--border)}
+.conn-badge{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;border:1px solid var(--border);font-size:12px;font-weight:600;background:var(--bg)}
+.conn-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.conn-dot.green{background:#10b981;box-shadow:0 0 0 2px rgba(16,185,129,.2)}
+.conn-dot.yellow{background:#f59e0b;box-shadow:0 0 0 2px rgba(245,158,11,.2)}
+.conn-dot.red{background:#ef4444;box-shadow:0 0 0 2px rgba(239,68,68,.2)}
+.content{padding:28px 32px;flex:1;max-width:1380px}
+
+/* SECTIONS */
+.section{display:none}.section.active{display:block}
+
+/* CARDS */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.card-header{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.card-title{font-size:14px;font-weight:700}
+.card-body{padding:20px}
+.section-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px;flex-wrap:wrap;gap:12px}
+.section-title{font-size:22px;font-weight:800}
+.section-subtitle{font-size:13px;color:var(--text-muted);margin-top:3px}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 15px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s;white-space:nowrap;font-family:inherit;line-height:1}
+.btn-sm{padding:6px 11px;font-size:12px}.btn-xs{padding:4px 8px;font-size:11px}
+.btn-primary{background:var(--primary);color:#fff}.btn-primary:hover{background:var(--primary-hover);transform:translateY(-1px);box-shadow:var(--shadow-md)}
+.btn-success{background:var(--success);color:#fff}.btn-success:hover{background:#047857;transform:translateY(-1px)}
+.btn-danger{background:var(--danger);color:#fff}.btn-danger:hover{background:var(--danger-hover)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{background:var(--bg);border-color:#c8cfd9}
+.btn-ghost{background:transparent;color:var(--text-muted);padding:5px 7px}.btn-ghost:hover{color:var(--text);background:var(--bg);border-radius:4px}
+.btn-add-row{background:#f0f7ff;border:1.5px dashed #93c5fd;color:var(--primary);font-weight:600;border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer;width:100%;margin-top:8px;transition:all .15s;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:6px}
+.btn-add-row:hover{background:#dbeafe;border-color:var(--primary)}
+
+/* FORMS */
+.form-group{margin-bottom:16px}.form-group:last-child{margin-bottom:0}
+.form-label{display:block;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);margin-bottom:6px}
+.form-input,.form-select{width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:6px;font-size:14px;color:var(--text);background:var(--card);transition:border-color .15s,box-shadow .15s;font-family:inherit;outline:none;appearance:none}
+.form-input:focus,.form-select:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(26,86,219,.1)}
+.form-select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%236b7280'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:16px;padding-right:36px;cursor:pointer}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+/* STATS */
+.stats-bar{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:22px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;display:flex;align-items:center;gap:14px;box-shadow:var(--shadow)}
+.stat-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.stat-icon.blue{background:#dbeafe}.stat-icon.orange{background:#fef3c7}.stat-icon.green{background:#d1fae5}.stat-icon.purple{background:#ede9fe}
+.stat-num{font-size:26px;font-weight:800;line-height:1}.stat-label{font-size:12px;color:var(--text-muted);margin-top:2px}
+
+/* INCIDENCIA CARD */
+.inc-card{background:#f8fafc;border:1px solid var(--border);border-radius:6px;padding:10px 13px;margin-bottom:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;transition:box-shadow .12s}
+.inc-card:hover{box-shadow:var(--shadow-md)}
+.inc-card.resolved{background:#f0fdf4;border-color:#bbf7d0}
+.inc-num{font-family:'Courier New',monospace;font-weight:700;font-size:13px;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;border-radius:4px;padding:3px 8px;white-space:nowrap;flex-shrink:0}
+.inc-card.resolved .inc-num{color:#166534;background:#f0fdf4;border-color:#bbf7d0}
+.inc-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap;flex-shrink:0}
+.pill-destino{background:#f3f4f6;color:#374151;border:1px solid #e5e7eb}
+.pill-bultos{background:#fef9c3;color:#713f12;border:1px solid #fde68a}
+.pill-palets{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+.pill-peso{background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd}
+.pill-fecha{background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;font-family:'Courier New',monospace;font-size:11px}
+.inc-del{background:none;border:none;cursor:pointer;color:#cbd5e1;font-size:17px;margin-left:auto;padding:2px 4px;line-height:1;transition:color .1s;flex-shrink:0}
+.inc-del:hover{color:var(--danger)}
+
+/* TABLA EXPEDICIONES */
+.exp-table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius)}
+.exp-table{width:100%;border-collapse:collapse}
+.exp-table th{text-align:left;padding:9px 10px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);background:#f8fafc;border-bottom:1px solid var(--border);white-space:nowrap}
+.exp-table td{padding:6px 6px;vertical-align:middle;border-bottom:1px solid #f1f5f9}
+.exp-table tbody tr:last-child td{border-bottom:none}
+.exp-table tbody tr:hover td{background:#fafbff}
+.exp-table input{display:block;width:100%;padding:7px 9px;font-size:13px;border:1.5px solid var(--border);border-radius:5px;color:var(--text);background:#fff;font-family:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
+.exp-table input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(26,86,219,.08)}
+.col-fecha{width:140px;min-width:120px}.col-num{width:155px;min-width:110px}.col-dest{width:160px;min-width:100px}.col-qty{width:72px;min-width:54px}.col-del{width:38px}
+input[type=number].qty-inp{text-align:center}
+.del-row-btn{background:none;border:none;cursor:pointer;color:#cbd5e1;font-size:19px;padding:2px 6px;line-height:1;transition:color .1s;display:block;margin:auto}
+.del-row-btn:hover{color:var(--danger)}
+
+/* HISTORIAL */
+.table-wrap{overflow-x:auto;border-radius:var(--radius)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;padding:10px 14px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);background:#f8fafc;border-bottom:1px solid var(--border)}
+td{padding:10px 14px;border-bottom:1px solid #f1f5f9;font-size:13.5px;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#f8fafc}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700}
+.badge-pending{background:var(--pending-bg);color:var(--pending-text)}
+.badge-resolved{background:var(--resolved-bg);color:var(--resolved-text)}
+
+/* CONFIG CARDS */
+.trans-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.tc-head{padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;background:linear-gradient(to right,#f8fafc,#f0f4fc);border-bottom:1px solid var(--border)}
+.tc-nombre{font-weight:700;font-size:15px}.tc-email{font-size:12px;color:var(--text-muted);margin-top:3px}
+.tc-actions{display:flex;gap:3px;flex-shrink:0}
+.tc-body{padding:14px 16px}
+.tc-choferes-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.tc-choferes-label{font-size:10.5px;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);font-weight:700}
+.chofer-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #f1f5f9}
+.chofer-row:last-child{border-bottom:none}
+
+/* CHOFER PANELS */
+.chofer-panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:10px;box-shadow:var(--shadow)}
+.cp-header{padding:13px 18px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;background:#f8fafc;border-bottom:1px solid transparent;transition:background .12s}
+.cp-header:hover{background:#f1f5f9}
+.cp-header.open{border-bottom-color:var(--border)}
+.cp-left{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cp-nombre{font-weight:600;font-size:14px}
+.cp-arrow{color:var(--text-muted);font-size:12px;flex-shrink:0}
+.cp-body{padding:16px 18px;display:none}
+.cp-body.open{display:block}
+.cp-actions{margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap}
+.cp-section-label{font-size:10.5px;text-transform:uppercase;letter-spacing:1px;font-weight:700;margin-bottom:8px}
+.cp-section-label.pending{color:#92400e}.cp-section-label.resolved{color:#065f46}
+
+/* EMAIL */
+.email-meta-box{background:var(--primary-light);border:1px solid #bfdbfe;border-radius:6px;padding:12px 16px;margin-bottom:14px}
+.email-meta-row{display:flex;gap:8px;font-size:13px;margin-bottom:5px}
+.email-meta-row:last-child{margin-bottom:0}
+.email-meta-key{font-weight:700;color:var(--primary);min-width:60px;flex-shrink:0}
+.email-body{background:#f8fafc;border:1px solid var(--border);border-radius:6px;padding:18px;font-size:13px;line-height:1.8;white-space:pre-wrap;font-family:'Courier New',monospace;max-height:400px;overflow-y:auto}
+
+/* CORREO CARDS */
+.correo-card{background:var(--card);border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:14px;overflow:hidden}
+.correo-card-head{padding:14px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-bottom:1px solid var(--border);background:#fafbfc}
+.correo-card-body{padding:16px 18px}
+.correo-chofer-block{margin-bottom:14px}.correo-chofer-block:last-child{margin-bottom:0}
+.correo-chofer-name{font-size:12.5px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+
+/* MODALES */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:200;backdrop-filter:blur(3px);padding:16px;animation:fadeIn .15s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{background:var(--card);border-radius:12px;width:520px;max-width:100%;max-height:calc(100vh - 48px);overflow-y:auto;box-shadow:var(--shadow-lg);animation:slideUp .2s}
+.modal-wide{width:680px}.modal-xl{width:900px}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.modal-header{padding:20px 24px 0;display:flex;justify-content:space-between;align-items:center}
+.modal-title{font-size:16px;font-weight:700}
+.modal-body{padding:20px 24px}
+.modal-footer{padding:14px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;background:#fafbfc;border-radius:0 0 12px 12px}
+
+/* FILTER */
+.filter-bar{display:flex;gap:12px;margin-bottom:18px;flex-wrap:wrap;align-items:flex-end}
+.filter-bar .form-group{margin-bottom:0;flex:1;min-width:130px}
+
+/* ALERTS */
+.alert{padding:11px 14px;border-radius:6px;font-size:13px;margin-bottom:16px;display:flex;align-items:flex-start;gap:8px;line-height:1.5}
+.alert-info{background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe}
+.alert-warning{background:#fffbeb;color:#92400e;border:1px solid #fde68a}
+
+/* EMPTY */
+.empty-state{text-align:center;padding:56px 24px;color:var(--text-muted)}
+.empty-icon{font-size:44px;margin-bottom:14px;opacity:.7}
+.empty-title{font-size:16px;font-weight:700;color:var(--text);margin-bottom:6px}
+.empty-desc{font-size:13.5px;max-width:340px;margin:0 auto}
+
+/* TOAST */
+#toast{position:fixed;bottom:24px;right:24px;background:#111827;color:#fff;padding:11px 20px;border-radius:8px;font-size:13px;font-weight:600;box-shadow:var(--shadow-lg);transform:translateY(60px);opacity:0;transition:all .25s cubic-bezier(.34,1.56,.64,1);z-index:400;pointer-events:none}
+#toast.show{transform:translateY(0);opacity:1}
+
+/* SAVING INDICATOR */
+#saving{position:fixed;top:70px;right:20px;background:#1a56db;color:#fff;padding:7px 14px;border-radius:20px;font-size:12px;font-weight:600;box-shadow:var(--shadow-md);opacity:0;transition:opacity .2s;z-index:300;pointer-events:none;display:flex;align-items:center;gap:6px}
+#saving.show{opacity:1}
+.saving-dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.6);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
+
+@media(max-width:960px){
+  #sidebar{width:60px}
+  .brand-logo{width:30px;height:30px;font-size:13px}
+  .brand-name,.brand-sub,.nav-section-label,.nav-item span,.sidebar-footer{display:none}
+  .sidebar-brand{justify-content:center;padding:14px 0}
+  .nav-item{justify-content:center;padding:12px 0;border-left:none;border-bottom:3px solid transparent}
+  .nav-item.active{border-left:none;border-bottom-color:var(--primary)}
+  #main{margin-left:60px}
+  .content{padding:16px}
+  .grid-2{grid-template-columns:1fr}
+  .stats-bar{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="loader-spin"></div>
+  <div class="loader-title">Conectando con STEF Cloud…</div>
+  <div class="loader-sub">Base de datos Firebase · Sincronización en tiempo real</div>
+</div>
+
+<!-- SAVING -->
+<div id="saving"><div class="saving-dot"></div> Guardando…</div>
+
+<nav id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-logo">ST</div>
+    <div><div class="brand-name">STEF</div><div class="brand-sub">Gestión de albaranes</div></div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-section-label">Principal</div>
+    <div class="nav-item active" id="nav-registro" onclick="showSection('registro')">
+      <svg class="ni" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+      <span>Registro Diario</span>
+    </div>
+    <div class="nav-item" id="nav-correo" onclick="showSection('correo')">
+      <svg class="ni" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+      <span>Correos de Reclamación</span>
+    </div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-section-label">Consultas</div>
+    <div class="nav-item" id="nav-historial" onclick="showSection('historial')">
+      <svg class="ni" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <span>Historial</span>
+    </div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-section-label">Configuración</div>
+    <div class="nav-item" id="nav-config" onclick="showSection('config')">
+      <svg class="ni" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-2 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+      <span>Transportistas</span>
+    </div>
+  </div>
+  <div class="sidebar-footer">v3.0 Cloud · Firebase</div>
+</nav>
+
+<main id="main">
+  <div class="topbar">
+    <div class="topbar-title" id="topbar-title">Registro Diario</div>
+    <div class="topbar-right">
+      <div class="conn-badge" id="conn-badge">
+        <div class="conn-dot yellow" id="conn-dot"></div>
+        <span id="conn-text">Conectando…</span>
+      </div>
+      <div class="topbar-date" id="topbar-date"></div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <section id="sec-registro" class="section active">
+      <div class="section-header">
+        <div><div class="section-title">Registro Diario</div><div class="section-subtitle">Registra expediciones faltantes por transportista y chófer</div></div>
+      </div>
+      <div class="stats-bar" id="stats-bar"></div>
+      <div class="card" style="margin-bottom:18px">
+        <div class="card-header"><div class="card-title">Seleccionar transportista</div></div>
+        <div class="card-body"><div style="max-width:380px">
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Transportista</label>
+            <select class="form-select" id="sel-trans" onchange="onTransSelected()">
+              <option value="">— Selecciona un transportista —</option>
+            </select>
+          </div>
+        </div></div>
+      </div>
+      <div id="choferes-container"></div>
+    </section>
+
+    <section id="sec-correo" class="section">
+      <div class="section-header">
+        <div><div class="section-title">Correos de Reclamación</div><div class="section-subtitle">Genera correos formales para transportistas con expediciones pendientes</div></div>
+      </div>
+      <div id="correos-container"></div>
+    </section>
+
+    <section id="sec-historial" class="section">
+      <div class="section-header">
+        <div><div class="section-title">Historial de Albaranes</div><div class="section-subtitle">Consulta el histórico completo de expediciones registradas</div></div>
+        <button class="btn btn-outline btn-sm" onclick="confirmar('Limpiar historial','¿Seguro? Se eliminarán TODOS los registros de Firebase. No se puede deshacer.',limpiarHistorial)">🗑 Limpiar historial</button>
+      </div>
+      <div class="filter-bar">
+        <div class="form-group"><label class="form-label">Transportista</label><select class="form-select" id="hist-trans"><option value="">Todos</option></select></div>
+        <div class="form-group"><label class="form-label">Estado</label><select class="form-select" id="hist-estado"><option value="">Todos</option><option value="pendiente">Pendiente</option><option value="resuelto">Resuelto</option></select></div>
+        <div class="form-group"><label class="form-label">Desde</label><input type="date" class="form-input" id="hist-desde"></div>
+        <div class="form-group"><label class="form-label">Hasta</label><input type="date" class="form-input" id="hist-hasta"></div>
+        <div class="form-group" style="min-width:auto;flex:0"><label class="form-label">&nbsp;</label><button class="btn btn-primary" onclick="renderHistorial()">Filtrar</button></div>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>F. Registro</th><th>F. Incidencia</th><th>Transportista</th><th>Chófer</th>
+              <th>Nº Expedición</th><th>Destino</th>
+              <th style="text-align:center">Bultos</th><th style="text-align:center">Palets</th><th style="text-align:center">Peso (kg)</th>
+              <th>Estado</th><th style="text-align:right">Acciones</th>
+            </tr></thead>
+            <tbody id="hist-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-config" class="section">
+      <div class="section-header">
+        <div><div class="section-title">Transportistas y Chóferes</div><div class="section-subtitle">Gestiona transportistas y sus chóferes (datos compartidos en la nube)</div></div>
+        <button class="btn btn-primary" onclick="abrirModalTrans()">
+          <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+          Añadir transportista
+        </button>
+      </div>
+      <div id="config-container"></div>
+    </section>
+
+  </div>
+</main>
+
+<!-- MODAL TRANSPORTISTA -->
+<div id="modal-trans" class="modal-overlay" style="display:none" onclick="overlayClose(event,'modal-trans')">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title" id="mt-title">Nuevo transportista</div><button class="btn btn-ghost" onclick="closeModal('modal-trans')">✕</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="mt-id">
+      <div class="form-group"><label class="form-label">Nombre de la empresa *</label><input type="text" class="form-input" id="mt-nombre" placeholder="Ej: Transportes García, S.L." autocomplete="off"></div>
+      <div class="form-group"><label class="form-label">Email de contacto *</label><input type="email" class="form-input" id="mt-email" placeholder="contacto@empresa.com" autocomplete="off"></div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('modal-trans')">Cancelar</button><button class="btn btn-primary" onclick="guardarTrans()">Guardar</button></div>
+  </div>
+</div>
+
+<!-- MODAL CHÓFER -->
+<div id="modal-chofer" class="modal-overlay" style="display:none" onclick="overlayClose(event,'modal-chofer')">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title" id="mc-title">Nuevo chófer</div><button class="btn btn-ghost" onclick="closeModal('modal-chofer')">✕</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="mc-id"><input type="hidden" id="mc-trans-id">
+      <div class="form-group"><label class="form-label">Nombre completo *</label><input type="text" class="form-input" id="mc-nombre" placeholder="Ej: Juan Martínez López" autocomplete="off"></div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('modal-chofer')">Cancelar</button><button class="btn btn-primary" onclick="guardarChofer()">Guardar</button></div>
+  </div>
+</div>
+
+<!-- MODAL EXPEDICIONES -->
+<div id="modal-exp" class="modal-overlay" style="display:none" onclick="overlayClose(event,'modal-exp')">
+  <div class="modal modal-xl">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="me-title">Añadir expediciones faltantes</div>
+        <div id="me-subtitle" style="font-size:12px;color:var(--text-muted);margin-top:3px"></div>
+      </div>
+      <button class="btn btn-ghost" onclick="closeModal('modal-exp')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="me-trans-id"><input type="hidden" id="me-chofer-id">
+      <div class="alert alert-info">💡 Nº de expedición obligatorio. Pulsa <strong>Enter</strong> en Palets para añadir nueva fila. Los datos se guardan en la nube al instante.</div>
+      <div class="exp-table-wrap">
+        <table class="exp-table">
+          <thead><tr>
+            <th style="width:28px;text-align:center">#</th>
+            <th class="col-fecha">Fecha incidencia</th>
+            <th class="col-num">Nº Expedición *</th>
+            <th class="col-dest">Destino</th>
+            <th class="col-qty" style="text-align:center">Bultos</th>
+            <th class="col-qty" style="text-align:center">Palets</th>
+            <th class="col-qty" style="text-align:center">Peso (kg)</th>
+            <th class="col-del"></th>
+          </tr></thead>
+          <tbody id="exp-rows"></tbody>
+        </table>
+      </div>
+      <button class="btn-add-row" onclick="addExpRow()">
+        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+        Añadir otra expedición
+      </button>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-exp')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarExpediciones()">☁️ Guardar en la nube</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EMAIL -->
+<div id="modal-email" class="modal-overlay" style="display:none" onclick="overlayClose(event,'modal-email')">
+  <div class="modal modal-wide">
+    <div class="modal-header"><div class="modal-title">📧 Correo de reclamación</div><button class="btn btn-ghost" onclick="closeModal('modal-email')">✕</button></div>
+    <div class="modal-body">
+      <div class="email-meta-box" id="em-meta"></div>
+      <label class="form-label" style="margin-bottom:6px">Cuerpo del correo</label>
+      <div class="email-body" id="em-cuerpo"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-email')">Cerrar</button>
+      <button class="btn btn-outline" onclick="abrirMailto()">✉️ Abrir cliente de correo</button>
+      <button class="btn btn-primary" onclick="copiarCorreo()">📋 Copiar al portapapeles</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CONFIRMAR -->
+<div id="modal-confirm" class="modal-overlay" style="display:none">
+  <div class="modal" style="width:420px">
+    <div class="modal-header"><div class="modal-title" id="conf-title">Confirmar</div></div>
+    <div class="modal-body"><p id="conf-msg" style="font-size:14px;color:var(--text-muted);line-height:1.6"></p></div>
+    <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('modal-confirm')">Cancelar</button><button class="btn btn-danger" id="conf-btn">Confirmar</button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- FIREBASE SDKs (versión 9 estable) -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<script>
+'use strict';
+
+/* ── VERIFICAR QUE FIREBASE CARGÓ ── */
+if (typeof firebase === 'undefined') {
+  document.getElementById('loader').innerHTML = `
+    <div style="font-size:32px;margin-bottom:16px">⚠️</div>
+    <div style="font-size:15px;font-weight:700;margin-bottom:8px">Error al cargar Firebase</div>
+    <div style="font-size:13px;color:rgba(255,255,255,.6);margin-bottom:6px;text-align:center">
+      El archivo necesita conexión a internet la primera vez.<br>
+      Comprueba que tienes internet y recarga la página.
+    </div>
+    <div style="font-size:11px;color:rgba(255,255,255,.35);margin-bottom:20px">
+      Si el problema continúa, abre el archivo desde Chrome o Edge.
+    </div>
+    <button onclick="location.reload()" style="background:#1a56db;color:#fff;border:none;padding:10px 22px;border-radius:6px;cursor:pointer;font-size:14px;font-weight:600">🔄 Reintentar</button>`;
+  throw new Error('Firebase SDK no disponible');
+}
+
+/* ── FIREBASE CONFIG ── */
+const firebaseConfig = {
+  apiKey: "AIzaSyB3Bhq3am95a7HIXjiEsuRKmpV4ZoBJ9A0",
+  authDomain: "albaranes-87ca8.firebaseapp.com",
+  projectId: "albaranes-87ca8",
+  storageBucket: "albaranes-87ca8.firebasestorage.app",
+  messagingSenderId: "378956547298",
+  appId: "1:378956547298:web:3e8cd69478807298f14abb"
+};
+
+let db;
+try {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.firestore();
+  db.enablePersistence().catch(() => {});
+} catch(e) {
+  document.getElementById('loader').innerHTML = `
+    <div style="font-size:32px;margin-bottom:16px">⚠️</div>
+    <div style="font-size:15px;font-weight:700;margin-bottom:8px">Error de conexión con Firebase</div>
+    <div style="font-size:13px;color:rgba(255,255,255,.6);margin-bottom:20px;text-align:center">${e.message}</div>
+    <button onclick="location.reload()" style="background:#1a56db;color:#fff;border:none;padding:10px 22px;border-radius:6px;cursor:pointer;font-size:14px;font-weight:600">🔄 Reintentar</button>`;
+  throw e;
+}
+
+/* ── ESTADO ── */
+let transportistas = [];
+let registros      = [];
+let emailActual    = null;
+let _confirmCb     = null;
+let _expRowCount   = 0;
+let currentSection = 'registro';
+let _loaded        = { trans: false, regs: false };
+
+/* ── LOADER ── */
+const _loaderTimeout = setTimeout(() => {
+  document.getElementById('loader').innerHTML = `
+    <div style="font-size:32px;margin-bottom:16px">⚠️</div>
+    <div style="font-size:15px;font-weight:700;margin-bottom:8px">Sin conexión</div>
+    <div style="font-size:13px;color:rgba(255,255,255,.5);margin-bottom:20px;text-align:center">Verifica tu conexión a internet<br>y recarga la página</div>
+    <button onclick="location.reload()" style="background:#1a56db;color:#fff;border:none;padding:10px 22px;border-radius:6px;cursor:pointer;font-size:14px;font-weight:600">🔄 Reintentar</button>`;
+}, 14000);
+
+function _checkLoaded() {
+  if (!_loaded.trans || !_loaded.regs) return;
+  clearTimeout(_loaderTimeout);
+  const loader = document.getElementById('loader');
+  loader.classList.add('hidden');
+  setTimeout(() => loader.style.display = 'none', 400);
+  setConn(true);
+  syncSels(); renderStats(); _refreshView();
+}
+
+function _refreshView() {
+  if (currentSection === 'registro')  { syncSels(); renderStats(); renderChoferesPanel(); }
+  if (currentSection === 'correo')    renderCorreos();
+  if (currentSection === 'historial') renderHistorial();
+  if (currentSection === 'config')    renderConfig();
+}
+
+/* ── CONEXIÓN STATUS ── */
+function setConn(online) {
+  const dot  = document.getElementById('conn-dot');
+  const text = document.getElementById('conn-text');
+  dot.className  = 'conn-dot ' + (online ? 'green' : 'red');
+  text.textContent = online ? 'En línea · Sincronizado' : 'Sin conexión';
+}
+window.addEventListener('online',  () => setConn(true));
+window.addEventListener('offline', () => setConn(false));
+
+/* ── SAVING INDICATOR ── */
+let _savingTimer = null;
+function showSaving() {
+  const el = document.getElementById('saving');
+  el.classList.add('show');
+  clearTimeout(_savingTimer);
+  _savingTimer = setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+/* ── LISTENERS TIEMPO REAL ── */
+db.collection('transportistas').onSnapshot(snap => {
+  transportistas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  _loaded.trans = true;
+  _checkLoaded();
+  if (_loaded.trans && _loaded.regs) _refreshView();
+}, err => toast('⚠️ Error al sincronizar transportistas'));
+
+db.collection('registros').onSnapshot(snap => {
+  registros = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  _loaded.regs = true;
+  _checkLoaded();
+  if (_loaded.trans && _loaded.regs) _refreshView();
+}, err => toast('⚠️ Error al sincronizar registros'));
+
+/* ── UTILIDADES ── */
+function uid()  { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function hoy()  { return new Date().toISOString().slice(0, 10); }
+function fmtF(f){ if (!f) return ''; const [y,m,d]=f.split('-'); return `${d}/${m}/${y}`; }
+function esc(s) {
+  if (s == null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+let _tt = null;
+function toast(msg, ms=2800) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(_tt); _tt = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+/* ── NAVEGACIÓN ── */
+const SECS = {
+  registro:  { el:'sec-registro',  titulo:'Registro Diario' },
+  correo:    { el:'sec-correo',    titulo:'Correos de Reclamación' },
+  historial: { el:'sec-historial', titulo:'Historial de Albaranes' },
+  config:    { el:'sec-config',    titulo:'Transportistas y Chóferes' },
+};
+function showSection(key) {
+  currentSection = key;
+  Object.entries(SECS).forEach(([k,v]) => {
+    document.getElementById(v.el).classList.toggle('active', k===key);
+    document.getElementById('nav-'+k).classList.toggle('active', k===key);
+  });
+  document.getElementById('topbar-title').textContent = SECS[key].titulo;
+  _refreshView();
+}
+function syncSels() {
+  const sr = document.getElementById('sel-trans'); const vr = sr ? sr.value : '';
+  if (sr) sr.innerHTML = '<option value="">— Selecciona un transportista —</option>' +
+    transportistas.map(t=>`<option value="${esc(t.id)}" ${t.id===vr?'selected':''}>${esc(t.nombre)}</option>`).join('');
+  const sh = document.getElementById('hist-trans'); const vh = sh ? sh.value : '';
+  if (sh) sh.innerHTML = '<option value="">Todos</option>' +
+    transportistas.map(t=>`<option value="${esc(t.id)}" ${t.id===vh?'selected':''}>${esc(t.nombre)}</option>`).join('');
+}
+
+/* ── STATS ── */
+function renderStats() {
+  const h = hoy();
+  const P = registros.filter(r=>r.fecha===h&&r.estado==='pendiente');
+  const R = registros.filter(r=>r.fecha===h&&r.estado==='resuelto');
+  const bul = P.reduce((s,r)=>s+(r.bultos||0),0);
+  const pal = P.reduce((s,r)=>s+(r.palets||0),0);
+  const pes = P.reduce((s,r)=>s+(r.peso||0),0);
+  document.getElementById('stats-bar').innerHTML = `
+    <div class="stat-card"><div class="stat-icon blue">📋</div><div><div class="stat-num">${P.length}</div><div class="stat-label">Expediciones pendientes</div></div></div>
+    <div class="stat-card"><div class="stat-icon orange">📦</div><div><div class="stat-num">${bul}</div><div class="stat-label">Bultos faltantes</div></div></div>
+    <div class="stat-card"><div class="stat-icon purple">🟦</div><div><div class="stat-num">${pal}</div><div class="stat-label">Palets faltantes</div></div></div>
+    <div class="stat-card"><div class="stat-icon blue">⚖️</div><div><div class="stat-num">${pes>0?pes.toFixed(1):0}</div><div class="stat-label">Kg faltantes</div></div></div>
+    <div class="stat-card"><div class="stat-icon green">✅</div><div><div class="stat-num">${R.length}</div><div class="stat-label">Resueltas hoy</div></div></div>`;
+}
+
+/* ══════════════════════════
+   MÓDULO 1 — CONFIGURACIÓN
+══════════════════════════ */
+function renderConfig() {
+  const el = document.getElementById('config-container');
+  if (!transportistas.length) {
+    el.innerHTML=`<div class="empty-state"><div class="empty-icon">🚛</div><div class="empty-title">Sin transportistas</div><div class="empty-desc">Añade el primer transportista para comenzar.</div></div>`;
+    return;
+  }
+  el.innerHTML = `<div class="grid-2">` + transportistas.map(t=>`
+    <div class="trans-card">
+      <div class="tc-head">
+        <div><div class="tc-nombre">🚛 ${esc(t.nombre)}</div><div class="tc-email">✉ ${esc(t.email)}</div></div>
+        <div class="tc-actions">
+          <button class="btn btn-ghost btn-sm" onclick="abrirModalTrans('${esc(t.id)}')">✏️</button>
+          <button class="btn btn-ghost btn-sm" onclick="confirmar('Eliminar transportista','¿Eliminar &quot;${esc(t.nombre).replace(/'/g,"\\'")}&quot;? Se borrarán todos sus datos de la nube.',()=>eliminarTrans('${esc(t.id)}'))">🗑</button>
+        </div>
+      </div>
+      <div class="tc-body">
+        <div class="tc-choferes-header">
+          <span class="tc-choferes-label">Chóferes (${(t.choferes||[]).length})</span>
+          <button class="btn btn-outline btn-xs" onclick="abrirModalChofer('${esc(t.id)}')">+ Añadir chófer</button>
+        </div>
+        ${!(t.choferes||[]).length ? `<p style="font-size:13px;color:var(--text-muted)">Sin chóferes aún.</p>`
+          : t.choferes.map(c=>`
+            <div class="chofer-row">
+              <span style="display:flex;align-items:center;gap:6px;font-size:13.5px">
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="opacity:.5"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                ${esc(c.nombre)}
+              </span>
+              <div style="display:flex;gap:3px">
+                <button class="btn btn-ghost btn-xs" onclick="abrirModalChofer('${esc(t.id)}','${esc(c.id)}')">✏️</button>
+                <button class="btn btn-ghost btn-xs" onclick="confirmar('Eliminar chófer','Se eliminará &quot;${esc(c.nombre).replace(/'/g,"\\'")}&quot; y sus registros.',()=>eliminarChofer('${esc(t.id)}','${esc(c.id)}'))">🗑</button>
+              </div>
+            </div>`).join('')}
+      </div>
+    </div>`).join('') + `</div>`;
+}
+
+function abrirModalTrans(id) {
+  document.getElementById('mt-title').textContent = id ? 'Editar transportista' : 'Nuevo transportista';
+  ['mt-id','mt-nombre','mt-email'].forEach(x=>document.getElementById(x).value='');
+  if (id) { const t=transportistas.find(x=>x.id===id); if(t){document.getElementById('mt-id').value=t.id;document.getElementById('mt-nombre').value=t.nombre;document.getElementById('mt-email').value=t.email;} }
+  openModal('modal-trans'); setTimeout(()=>document.getElementById('mt-nombre').focus(),80);
+}
+async function guardarTrans() {
+  const id=document.getElementById('mt-id').value.trim();
+  const nombre=document.getElementById('mt-nombre').value.trim();
+  const email=document.getElementById('mt-email').value.trim();
+  if(!nombre){alert('El nombre es obligatorio.');return;}
+  if(!email||!email.includes('@')){alert('Email inválido.');return;}
+  try {
+    showSaving();
+    if(id) {
+      await db.collection('transportistas').doc(id).update({nombre,email});
+      // Actualizar nombre/email en registros existentes
+      const batch = db.batch();
+      registros.filter(r=>r.transId===id).forEach(r=>
+        batch.update(db.collection('registros').doc(r.id),{transNombre:nombre,transEmail:email})
+      );
+      if(registros.filter(r=>r.transId===id).length) await batch.commit();
+    } else {
+      await db.collection('transportistas').add({nombre,email,choferes:[]});
+    }
+    closeModal('modal-trans');
+    toast(id?'✅ Transportista actualizado':'✅ Transportista añadido');
+  } catch(e){ toast('⚠️ Error al guardar: '+e.message); }
+}
+async function eliminarTrans(id) {
+  try {
+    showSaving();
+    const batch = db.batch();
+    batch.delete(db.collection('transportistas').doc(id));
+    registros.filter(r=>r.transId===id).forEach(r=>batch.delete(db.collection('registros').doc(r.id)));
+    await batch.commit();
+    const s=document.getElementById('sel-trans');
+    if(s&&s.value===id){s.value='';renderChoferesPanel();}
+    toast('🗑 Transportista eliminado');
+  } catch(e){ toast('⚠️ Error: '+e.message); }
+}
+function abrirModalChofer(transId, choferId) {
+  document.getElementById('mc-title').textContent=choferId?'Editar chófer':'Nuevo chófer';
+  document.getElementById('mc-trans-id').value=transId;
+  document.getElementById('mc-id').value=''; document.getElementById('mc-nombre').value='';
+  if(choferId){const t=transportistas.find(x=>x.id===transId);const c=t&&(t.choferes||[]).find(x=>x.id===choferId);if(c){document.getElementById('mc-id').value=c.id;document.getElementById('mc-nombre').value=c.nombre;}}
+  openModal('modal-chofer');setTimeout(()=>document.getElementById('mc-nombre').focus(),80);
+}
+async function guardarChofer() {
+  const transId=document.getElementById('mc-trans-id').value;
+  const cId=document.getElementById('mc-id').value.trim();
+  const nombre=document.getElementById('mc-nombre').value.trim();
+  if(!nombre){alert('El nombre es obligatorio.');return;}
+  const t=transportistas.find(x=>x.id===transId);if(!t)return;
+  const newChoferes=[...(t.choferes||[])];
+  if(cId){
+    const idx=newChoferes.findIndex(c=>c.id===cId);
+    if(idx>=0) newChoferes[idx].nombre=nombre;
+    // Actualizar nombre en registros
+    const batch=db.batch();
+    registros.filter(r=>r.choferId===cId).forEach(r=>batch.update(db.collection('registros').doc(r.id),{choferNombre:nombre}));
+    if(registros.filter(r=>r.choferId===cId).length) await batch.commit();
+  } else {
+    newChoferes.push({id:uid(),nombre});
+  }
+  try {
+    showSaving();
+    await db.collection('transportistas').doc(transId).update({choferes:newChoferes});
+    closeModal('modal-chofer');
+    toast(cId?'✅ Chófer actualizado':'✅ Chófer añadido');
+  } catch(e){ toast('⚠️ Error: '+e.message); }
+}
+async function eliminarChofer(transId, choferId) {
+  const t=transportistas.find(x=>x.id===transId);
+  if(!t)return;
+  const newChoferes=(t.choferes||[]).filter(c=>c.id!==choferId);
+  try {
+    showSaving();
+    const batch=db.batch();
+    batch.update(db.collection('transportistas').doc(transId),{choferes:newChoferes});
+    registros.filter(r=>r.transId===transId&&r.choferId===choferId).forEach(r=>batch.delete(db.collection('registros').doc(r.id)));
+    await batch.commit();
+    toast('🗑 Chófer eliminado');
+  } catch(e){ toast('⚠️ Error: '+e.message); }
+}
+
+/* ══════════════════════════
+   MÓDULO 2 — REGISTRO
+══════════════════════════ */
+function onTransSelected() { renderChoferesPanel(); }
+
+function renderChoferesPanel() {
+  const transId=document.getElementById('sel-trans').value;
+  const cont=document.getElementById('choferes-container');
+  if(!transId){cont.innerHTML='';return;}
+  const trans=transportistas.find(t=>t.id===transId);
+  if(!trans){cont.innerHTML='';return;}
+  if(!(trans.choferes||[]).length){
+    cont.innerHTML=`<div class="alert alert-warning">⚠️ Este transportista no tiene chóferes. Ve a <strong>Transportistas</strong> para añadirlos.</div>`;
+    return;
+  }
+  const h=hoy();
+  cont.innerHTML=`<div style="font-size:15px;font-weight:700;margin-bottom:12px">${esc(trans.nombre)} — Chóferes del día</div>`
+    +trans.choferes.map(c=>buildChoferPanel(trans,c,h)).join('');
+}
+
+function buildChoferPanel(trans, chofer, fecha) {
+  const P=registros.filter(r=>r.transId===trans.id&&r.choferId===chofer.id&&r.fecha===fecha&&r.estado==='pendiente');
+  const R=registros.filter(r=>r.transId===trans.id&&r.choferId===chofer.id&&r.fecha===fecha&&r.estado==='resuelto');
+  const bul=P.reduce((s,r)=>s+(r.bultos||0),0);
+  const pal=P.reduce((s,r)=>s+(r.palets||0),0);
+  const pes=P.reduce((s,r)=>s+(r.peso||0),0);
+  let badge='';
+  if(P.length) badge=`<span class="badge badge-pending">⚠ ${P.length} exp. pendiente${P.length>1?'s':''}</span>`;
+  else if(R.length) badge=`<span class="badge badge-resolved">✓ Resuelto</span>`;
+  else badge=`<span style="font-size:12px;color:var(--text-muted)">Sin expediciones hoy</span>`;
+  let totales='';
+  if(P.length&&(bul||pal||pes)){
+    totales=`<span style="font-size:12px;color:var(--text-muted)">`;
+    if(bul)totales+=`📦 ${bul} bto${bul!==1?'s':''} `;
+    if(pal)totales+=`🟦 ${pal} pal${pal!==1?'s':''} `;
+    if(pes)totales+=`⚖️ ${pes.toFixed(1)} kg`;
+    totales+=`</span>`;
+  }
+  const bid='cp-body-'+chofer.id;
+  return `
+  <div class="chofer-panel">
+    <div class="cp-header open" id="cp-hdr-${esc(chofer.id)}" onclick="toggleCP('${esc(chofer.id)}')">
+      <div class="cp-left">
+        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="opacity:.5;flex-shrink:0"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+        <span class="cp-nombre">${esc(chofer.nombre)}</span>${badge}${totales}
+      </div>
+      <span class="cp-arrow" id="cp-arrow-${esc(chofer.id)}">▲</span>
+    </div>
+    <div class="cp-body open" id="${bid}">
+      <div class="cp-actions">
+        <button class="btn btn-primary btn-sm" onclick="abrirModalExp('${esc(trans.id)}','${esc(chofer.id)}','${esc(chofer.nombre).replace(/'/g,"\\'")}')">+ Añadir expediciones</button>
+        ${P.length?`<button class="btn btn-success btn-sm" onclick="resolverTodosChofer('${esc(trans.id)}','${esc(chofer.id)}')">✓ Marcar todas recibidas</button>`:''}
+      </div>
+      ${P.length?`<div style="margin-bottom:12px"><div class="cp-section-label pending">⚠ Pendientes (${P.length})</div>${P.map(r=>buildIncCard(r,false)).join('')}</div>`:''}
+      ${R.length?`<div><div class="cp-section-label resolved">✓ Recibidas hoy</div>${R.map(r=>buildIncCard(r,true)).join('')}</div>`:''}
+      ${!P.length&&!R.length?`<p style="font-size:13px;color:var(--text-muted)">Sin expediciones registradas hoy.</p>`:''}
+    </div>
+  </div>`;
+}
+
+function buildIncCard(r, isResolved) {
+  const cl=isResolved?'resolved':'';
+  let pills='';
+  if(r.fecha&&r.fecha!==hoy()) pills+=`<span class="inc-pill pill-fecha">📅 ${fmtF(r.fecha)}</span>`;
+  if(r.destino)pills+=`<span class="inc-pill pill-destino">📍 ${esc(r.destino)}</span>`;
+  if(r.bultos) pills+=`<span class="inc-pill pill-bultos">📦 ${r.bultos} bulto${r.bultos!==1?'s':''}</span>`;
+  if(r.palets) pills+=`<span class="inc-pill pill-palets">🟦 ${r.palets} palet${r.palets!==1?'s':''}</span>`;
+  if(r.peso)   pills+=`<span class="inc-pill pill-peso">⚖️ ${r.peso} kg</span>`;
+  const actions=isResolved?'':
+    `<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;margin-left:auto">
+       <button class="btn btn-success btn-xs" onclick="resolverReg('${esc(r.id)}',true)" title="Recibido">✓</button>
+       <button class="inc-del" onclick="eliminarReg('${esc(r.id)}',true)" title="Eliminar">×</button>
+     </div>`;
+  return `<div class="inc-card ${cl}"><span class="inc-num">${esc(r.numExp)}</span>${pills}${actions}</div>`;
+}
+
+function toggleCP(id) {
+  const body=document.getElementById('cp-body-'+id), arrow=document.getElementById('cp-arrow-'+id), hdr=document.getElementById('cp-hdr-'+id);
+  const open=body.classList.contains('open');
+  body.classList.toggle('open',!open);hdr.classList.toggle('open',!open);
+  arrow.textContent=open?'▼':'▲';
+}
+
+/* ── MODAL EXPEDICIONES ── */
+function abrirModalExp(transId,choferId,choferNombre) {
+  document.getElementById('me-trans-id').value=transId;
+  document.getElementById('me-chofer-id').value=choferId;
+  document.getElementById('me-title').textContent='Añadir expediciones faltantes';
+  document.getElementById('me-subtitle').textContent='👤 '+choferNombre;
+  _expRowCount=0;
+  document.getElementById('exp-rows').innerHTML='';
+  addExpRow();
+  openModal('modal-exp');
+  setTimeout(()=>{const f=document.querySelector('#exp-rows .exp-num-input');if(f)f.focus();},100);
+}
+function addExpRow() {
+  _expRowCount++;
+  const n=_expRowCount;
+  const tr=document.createElement('tr');
+  tr.id='exp-row-'+n;
+  tr.innerHTML=`
+    <td style="color:var(--text-muted);font-size:12px;text-align:center;font-weight:600">${n}</td>
+    <td class="col-fecha"><input type="date" id="ef${n}" value="${hoy()}" onkeydown="onExpKey(event,${n},'fecha')"></td>
+    <td class="col-num"><input class="exp-num-input" type="text" placeholder="Ej: EXP-00123" autocomplete="off" id="en${n}" onkeydown="onExpKey(event,${n},'num')"></td>
+    <td class="col-dest"><input type="text" placeholder="Ej: Madrid, Barcelona…" id="ed${n}" onkeydown="onExpKey(event,${n},'dest')"></td>
+    <td class="col-qty"><input class="qty-inp" type="number" placeholder="0" min="0" id="eb${n}" onkeydown="onExpKey(event,${n},'bul')"></td>
+    <td class="col-qty"><input class="qty-inp" type="number" placeholder="0" min="0" id="ep${n}" onkeydown="onExpKey(event,${n},'pal')"></td>
+    <td class="col-qty"><input class="qty-inp" type="number" placeholder="0" min="0" step="0.01" id="ew${n}" onkeydown="onExpKey(event,${n},'peso')"></td>
+    <td class="col-del"><button class="del-row-btn" onclick="quitarExpRow(${n})" title="Eliminar fila">×</button></td>`;
+  document.getElementById('exp-rows').appendChild(tr);
+}
+function quitarExpRow(n) {
+  const tr=document.getElementById('exp-row-'+n);
+  if(tr)tr.remove();
+  if(!document.querySelectorAll('#exp-rows tr').length)addExpRow();
+}
+function onExpKey(e,n,col) {
+  if(e.key!=='Enter')return; e.preventDefault();
+  if(col==='peso') {
+    addExpRow();
+    setTimeout(()=>{const rows=document.querySelectorAll('#exp-rows tr');const last=rows[rows.length-1];if(last){const inp=last.querySelector('input[type="date"]');if(inp)inp.focus();}},40);
+  } else {
+    const next={fecha:`en${n}`,num:`ed${n}`,dest:`eb${n}`,bul:`ep${n}`,pal:`ew${n}`};
+    if(next[col]){const el=document.getElementById(next[col]);if(el)el.focus();}
+  }
+}
+async function guardarExpediciones() {
+  const transId=document.getElementById('me-trans-id').value;
+  const choferId=document.getElementById('me-chofer-id').value;
+  const trans=transportistas.find(t=>t.id===transId);
+  const chofer=trans&&(trans.choferes||[]).find(c=>c.id===choferId);
+  if(!trans||!chofer)return;
+  const filas=document.querySelectorAll('#exp-rows tr');
+  const nuevas=[];
+  filas.forEach(tr=>{
+    const rowId=tr.id.replace('exp-row-','');
+    const numEl=document.getElementById('en'+rowId);
+    if(!numEl)return;
+    const numExp=(numEl.value||'').trim();
+    if(!numExp)return;
+    const fecha=(document.getElementById('ef'+rowId).value||hoy());
+    const destino=(document.getElementById('ed'+rowId).value||'').trim();
+    const bultos=parseInt(document.getElementById('eb'+rowId).value)||null;
+    const palets=parseInt(document.getElementById('ep'+rowId).value)||null;
+    const peso=parseFloat(document.getElementById('ew'+rowId).value)||null;
+    nuevas.push({fecha,transId,transNombre:trans.nombre,transEmail:trans.email,
+      choferId,choferNombre:chofer.nombre,numExp,destino,bultos,palets,peso,
+      estado:'pendiente',fechaResolucion:null});
+  });
+  if(!nuevas.length){alert('Introduce al menos un número de expedición.');return;}
+  try {
+    showSaving();
+    const batch=db.batch();
+    nuevas.forEach(exp=>{
+      const ref=db.collection('registros').doc(uid());
+      batch.set(ref,exp);
+    });
+    await batch.commit();
+    closeModal('modal-exp');
+    toast(`☁️ ${nuevas.length} expedición${nuevas.length>1?'es':''} guardada${nuevas.length>1?'s':''} en la nube`);
+  } catch(e){ toast('⚠️ Error al guardar: '+e.message); }
+}
+async function resolverReg(id, refresh) {
+  try {
+    showSaving();
+    await db.collection('registros').doc(id).update({estado:'resuelto',fechaResolucion:hoy()});
+    toast('✅ Expedición marcada como recibida');
+  } catch(e){ toast('⚠️ Error: '+e.message); }
+}
+async function eliminarReg(id, refresh) {
+  try {
+    showSaving();
+    await db.collection('registros').doc(id).delete();
+    toast('🗑 Expedición eliminada');
+  } catch(e){ toast('⚠️ Error: '+e.message); }
+}
+async function resolverTodosChofer(transId, choferId) {
+  const h=hoy();
+  const pend=registros.filter(r=>r.transId===transId&&r.choferId===choferId&&r.fecha===h&&r.estado==='pendiente');
+  if(!pend.length)return;
+  try {
+    showSaving();
+    const batch=db.batch();
+    pend.forEach(r=>batch.update(db.collection('registros').doc(r.id),{estado:'resuelto',fechaResolucion:h}));
+    await batch.commit();
+    toast('✅ Todas marcadas como recibidas');
+  } catch(e){ toast('⚠️ Error: '+e.message); }
+}
+
+/* ══════════════════════════
+   MÓDULO 3 — CORREOS
+══════════════════════════ */
+function renderCorreos() {
+  const cont=document.getElementById('correos-container');
+  const pend=registros.filter(r=>r.estado==='pendiente');
+  if(!pend.length){
+    cont.innerHTML=`<div class="empty-state"><div class="empty-icon">📬</div><div class="empty-title">Sin expediciones pendientes</div><div class="empty-desc">Todos los albaranes han sido recibidos.</div></div>`;
+    return;
+  }
+  const grupos={};
+  pend.forEach(r=>{
+    if(!grupos[r.transId])grupos[r.transId]={id:r.transId,nombre:r.transNombre,email:r.transEmail,byChofer:{}};
+    if(!grupos[r.transId].byChofer[r.choferId])grupos[r.transId].byChofer[r.choferId]={nombre:r.choferNombre,exps:[]};
+    grupos[r.transId].byChofer[r.choferId].exps.push(r);
+  });
+  cont.innerHTML=Object.values(grupos).map(g=>{
+    const choferes=Object.values(g.byChofer);
+    const total=choferes.reduce((s,c)=>s+c.exps.length,0);
+    const bul=choferes.reduce((s,c)=>s+c.exps.reduce((ss,e)=>ss+(e.bultos||0),0),0);
+    const pal=choferes.reduce((s,c)=>s+c.exps.reduce((ss,e)=>ss+(e.palets||0),0),0);
+    const pes=choferes.reduce((s,c)=>s+c.exps.reduce((ss,e)=>ss+(e.peso||0),0),0);
+    return `
+    <div class="correo-card">
+      <div class="correo-card-head">
+        <div>
+          <div style="font-weight:700;font-size:15px">🚛 ${esc(g.nombre)}</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:4px;display:flex;gap:12px;flex-wrap:wrap">
+            <span>✉ ${esc(g.email)}</span>
+            <span>📋 <strong>${total}</strong> exp. pendiente${total>1?'s':''}</span>
+            ${bul?`<span>📦 <strong>${bul}</strong> bultos</span>`:''}
+            ${pal?`<span>🟦 <strong>${pal}</strong> palets</span>`:''}
+            ${pes?`<span>⚖️ <strong>${pes.toFixed(1)}</strong> kg</span>`:''}
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="generarCorreo('${esc(g.id)}')">✉️ Generar correo</button>
+      </div>
+      <div class="correo-card-body">
+        ${choferes.map(c=>`
+          <div class="correo-chofer-block">
+            <div class="correo-chofer-name">👤 ${esc(c.nombre)}</div>
+            ${c.exps.map(e=>`<div class="inc-card" style="margin-bottom:5px">
+              <span class="inc-num">${esc(e.numExp)}</span>
+              ${e.fecha&&e.fecha!==hoy()?`<span class="inc-pill pill-fecha">📅 ${fmtF(e.fecha)}</span>`:''}
+              ${e.destino?`<span class="inc-pill pill-destino">📍 ${esc(e.destino)}</span>`:''}
+              ${e.bultos?`<span class="inc-pill pill-bultos">📦 ${e.bultos} bulto${e.bultos!==1?'s':''}</span>`:''}
+              ${e.palets?`<span class="inc-pill pill-palets">🟦 ${e.palets} palet${e.palets!==1?'s':''}</span>`:''}
+              ${e.peso?`<span class="inc-pill pill-peso">⚖️ ${e.peso} kg</span>`:''}
+            </div>`).join('')}
+          </div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+function generarCorreo(transId) {
+  const pend=registros.filter(r=>r.transId===transId&&r.estado==='pendiente');
+  const trans=transportistas.find(t=>t.id===transId);
+  if(!trans||!pend.length)return;
+  const grupos={};
+  pend.forEach(r=>{
+    if(!grupos[r.choferId])grupos[r.choferId]={nombre:r.choferNombre,exps:[]};
+    grupos[r.choferId].exps.push(r);
+  });
+  const fechaLarga=new Date().toLocaleDateString('es-ES',{day:'2-digit',month:'long',year:'numeric'});
+  const fechaCorta=new Date().toLocaleDateString('es-ES');
+  const asunto=`Reclamación de albaranes pendientes – ${trans.nombre} – ${fechaCorta}`;
+  let c=`Estimados señores,\n\nNos ponemos en contacto con ustedes desde el departamento de administración de STEF para comunicarles que, a fecha de hoy ${fechaLarga}, tenemos constancia de las siguientes expediciones pendientes de recepción de albarán correspondientes a su empresa:\n\n${'─'.repeat(72)}\n`;
+  Object.values(grupos).forEach(ch=>{
+    const bT=ch.exps.reduce((s,e)=>s+(e.bultos||0),0);
+    const pT=ch.exps.reduce((s,e)=>s+(e.palets||0),0);
+    const wT=ch.exps.reduce((s,e)=>s+(e.peso||0),0);
+    c+=`\nCHÓFER: ${ch.nombre}\n`;
+    const resumen=[];
+    if(bT)resumen.push(`${bT} bulto${bT!==1?'s':''}`);
+    if(pT)resumen.push(`${pT} palet${pT!==1?'s':''}`);
+    if(wT)resumen.push(`${wT.toFixed(1)} kg`);
+    if(resumen.length)c+=`(Total pendiente: ${resumen.join(' / ')})\n`;
+    c+=`\n`;
+    const W=[10,18,18,7,7,8];
+    c+=`  ${'Fecha'.padEnd(W[0])}${'Nº Expedición'.padEnd(W[1])}${'Destino'.padEnd(W[2])}${'Bultos'.padEnd(W[3])}${'Palets'.padEnd(W[4])}Peso(kg)\n`;
+    c+=`  ${'─'.repeat(W[0])}${'─'.repeat(W[1])}${'─'.repeat(W[2])}${'─'.repeat(W[3])}${'─'.repeat(W[4])}${'─'.repeat(W[5])}\n`;
+    ch.exps.forEach(e=>{
+      const fec=fmtF(e.fecha||hoy()).padEnd(W[0]);
+      const num=(e.numExp||'').slice(0,17).padEnd(W[1]);
+      const dest=(e.destino||'—').slice(0,17).padEnd(W[2]);
+      const bul=String(e.bultos||'—').padEnd(W[3]);
+      const pal=String(e.palets||'—').padEnd(W[4]);
+      const pes=String(e.peso||'—');
+      c+=`  ${fec}${num}${dest}${bul}${pal}${pes}\n`;
+    });
+  });
+  c+=`\n${'─'.repeat(72)}\n\nLes rogamos que, a la mayor brevedad posible, procedan a la revisión de las expediciones indicadas y nos remitan los documentos originales correspondientes o, en su defecto, nos comuniquen el motivo por el que dichos albaranes no han sido recibidos en nuestras instalaciones.\n\nPara cualquier consulta o aclaración, no duden en ponerse en contacto con nuestro departamento de administración.\n\nAgradeciendo de antemano su colaboración y quedando a su disposición,\nreciban un cordial saludo.\n\nAtentamente,\n\nDepartamento de Administración\nSTEF`;
+  emailActual={para:trans.email,asunto,cuerpo:c};
+  document.getElementById('em-meta').innerHTML=`
+    <div class="email-meta-row"><span class="email-meta-key">Para:</span><span>${esc(trans.email)}</span></div>
+    <div class="email-meta-row"><span class="email-meta-key">Asunto:</span><span>${esc(asunto)}</span></div>`;
+  document.getElementById('em-cuerpo').textContent=c;
+  openModal('modal-email');
+}
+function copiarCorreo() {
+  if(!emailActual)return;
+  const txt=`Para: ${emailActual.para}\nAsunto: ${emailActual.asunto}\n\n${emailActual.cuerpo}`;
+  navigator.clipboard.writeText(txt).then(
+    ()=>toast('📋 Correo copiado al portapapeles'),
+    ()=>{const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.top='-9999px';document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);toast('📋 Copiado');}
+  );
+}
+function abrirMailto() {
+  if(!emailActual)return;
+  window.open(`mailto:${encodeURIComponent(emailActual.para)}?subject=${encodeURIComponent(emailActual.asunto)}&body=${encodeURIComponent(emailActual.cuerpo)}`);
+}
+
+/* ══════════════════════════
+   MÓDULO 4 — HISTORIAL
+══════════════════════════ */
+function renderHistorial() {
+  const tF=document.getElementById('hist-trans').value;
+  const eF=document.getElementById('hist-estado').value;
+  const dF=document.getElementById('hist-desde').value;
+  const hF=document.getElementById('hist-hasta').value;
+  let lista=[...registros].sort((a,b)=>b.fecha.localeCompare(a.fecha)||b.id.localeCompare(a.id));
+  if(tF)lista=lista.filter(r=>r.transId===tF);
+  if(eF)lista=lista.filter(r=>r.estado===eF);
+  if(dF)lista=lista.filter(r=>r.fecha>=dF);
+  if(hF)lista=lista.filter(r=>r.fecha<=hF);
+  const tbody=document.getElementById('hist-tbody');
+  if(!lista.length){tbody.innerHTML=`<tr><td colspan="11" style="text-align:center;padding:40px;color:var(--text-muted)">Sin registros con los filtros aplicados.</td></tr>`;return;}
+  tbody.innerHTML=lista.map(r=>`
+    <tr>
+      <td style="white-space:nowrap;font-size:12px;color:var(--text-muted)">${fmtF(hoy())}</td>
+      <td style="white-space:nowrap;font-size:13px;font-weight:600">${fmtF(r.fecha)}</td>
+      <td style="white-space:nowrap">${esc(r.transNombre)}</td>
+      <td style="white-space:nowrap">${esc(r.choferNombre)}</td>
+      <td><span style="font-family:'Courier New',monospace;font-weight:700;font-size:13px;color:${r.estado==='resuelto'?'#166534':'#1d4ed8'};background:${r.estado==='resuelto'?'#f0fdf4':'#eff6ff'};border:1px solid ${r.estado==='resuelto'?'#bbf7d0':'#bfdbfe'};padding:2px 8px;border-radius:4px">${esc(r.numExp)}</span></td>
+      <td>${r.destino?`<span class="inc-pill pill-destino" style="margin:0">📍 ${esc(r.destino)}</span>`:'<span style="color:var(--text-muted)">—</span>'}</td>
+      <td style="text-align:center">${r.bultos?`<span class="inc-pill pill-bultos" style="margin:0">📦 ${r.bultos}</span>`:'<span style="color:var(--text-muted)">—</span>'}</td>
+      <td style="text-align:center">${r.palets?`<span class="inc-pill pill-palets" style="margin:0">🟦 ${r.palets}</span>`:'<span style="color:var(--text-muted)">—</span>'}</td>
+      <td style="text-align:center">${r.peso?`<span class="inc-pill pill-peso" style="margin:0">⚖️ ${r.peso} kg</span>`:'<span style="color:var(--text-muted)">—</span>'}</td>
+      <td>${r.estado==='pendiente'?`<span class="badge badge-pending">⏳ Pendiente</span>`:`<span class="badge badge-resolved">✅ Resuelto</span>`}</td>
+      <td style="text-align:right;white-space:nowrap">
+        ${r.estado==='pendiente'?`<button class="btn btn-success btn-xs" style="margin-right:4px" onclick="resolverReg('${r.id}',false)">✓</button>`:''}
+        <button class="btn btn-ghost btn-xs" onclick="confirmar('Eliminar registro','¿Eliminar este registro de la nube?',()=>eliminarReg('${r.id}',false))">🗑</button>
+      </td>
+    </tr>`).join('');
+}
+async function limpiarHistorial() {
+  try {
+    showSaving();
+    const batch=db.batch();
+    registros.forEach(r=>batch.delete(db.collection('registros').doc(r.id)));
+    await batch.commit();
+    toast('🗑 Historial limpiado');
+  } catch(e){ toast('⚠️ Error: '+e.message); }
+}
+
+/* ── MODALES ── */
+function openModal(id){document.getElementById(id).style.display='flex';}
+function closeModal(id){document.getElementById(id).style.display='none';}
+function overlayClose(e,id){if(e.target===document.getElementById(id))closeModal(id);}
+function confirmar(titulo,msg,cb){
+  document.getElementById('conf-title').textContent=titulo;
+  document.getElementById('conf-msg').innerHTML=msg;
+  _confirmCb=cb;
+  document.getElementById('conf-btn').onclick=()=>{closeModal('modal-confirm');if(_confirmCb)_confirmCb();};
+  openModal('modal-confirm');
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')['modal-trans','modal-chofer','modal-exp','modal-email','modal-confirm'].forEach(closeModal);
+});
+
+/* ── ARRANQUE ── */
+document.getElementById('topbar-date').textContent=
+  new Date().toLocaleDateString('es-ES',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+</script>
+</body>
+</html>
