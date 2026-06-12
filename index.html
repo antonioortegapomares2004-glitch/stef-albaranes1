@@ -87,7 +87,7 @@ body{font-family:'Segoe UI',system-ui,-apple-system,BlinkMacSystemFont,sans-seri
 .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 
 /* STATS */
-.stats-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.stats-bar{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:22px}
 .stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;display:flex;align-items:center;gap:14px;box-shadow:var(--shadow)}
 .stat-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
 .stat-icon.blue{background:#dbeafe}.stat-icon.orange{background:#fef3c7}.stat-icon.green{background:#d1fae5}.stat-icon.purple{background:#ede9fe}
@@ -103,6 +103,8 @@ body{font-family:'Segoe UI',system-ui,-apple-system,BlinkMacSystemFont,sans-seri
 .pill-destino{background:#f3f4f6;color:#374151;border:1px solid #e5e7eb}
 .pill-bultos{background:#fef9c3;color:#713f12;border:1px solid #fde68a}
 .pill-palets{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe}
+.pill-peso{background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd}
+.pill-fecha{background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;font-family:'Courier New',monospace;font-size:11px}
 .inc-del{background:none;border:none;cursor:pointer;color:#cbd5e1;font-size:17px;margin-left:auto;padding:2px 4px;line-height:1;transition:color .1s;flex-shrink:0}
 .inc-del:hover{color:var(--danger)}
 
@@ -115,7 +117,7 @@ body{font-family:'Segoe UI',system-ui,-apple-system,BlinkMacSystemFont,sans-seri
 .exp-table tbody tr:hover td{background:#fafbff}
 .exp-table input{display:block;width:100%;padding:7px 9px;font-size:13px;border:1.5px solid var(--border);border-radius:5px;color:var(--text);background:#fff;font-family:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
 .exp-table input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(26,86,219,.08)}
-.col-num{width:170px;min-width:120px}.col-dest{width:180px;min-width:110px}.col-qty{width:80px;min-width:60px}.col-del{width:38px}
+.col-fecha{width:140px;min-width:120px}.col-num{width:155px;min-width:110px}.col-dest{width:160px;min-width:100px}.col-qty{width:72px;min-width:54px}.col-del{width:38px}
 input[type=number].qty-inp{text-align:center}
 .del-row-btn{background:none;border:none;cursor:pointer;color:#cbd5e1;font-size:19px;padding:2px 6px;line-height:1;transition:color .1s;display:block;margin:auto}
 .del-row-btn:hover{color:var(--danger)}
@@ -323,9 +325,9 @@ tbody tr:hover td{background:#f8fafc}
         <div class="table-wrap">
           <table>
             <thead><tr>
-              <th>Fecha</th><th>Transportista</th><th>Chófer</th>
+              <th>F. Registro</th><th>F. Incidencia</th><th>Transportista</th><th>Chófer</th>
               <th>Nº Expedición</th><th>Destino</th>
-              <th style="text-align:center">Bultos</th><th style="text-align:center">Palets</th>
+              <th style="text-align:center">Bultos</th><th style="text-align:center">Palets</th><th style="text-align:center">Peso (kg)</th>
               <th>Estado</th><th style="text-align:right">Acciones</th>
             </tr></thead>
             <tbody id="hist-tbody"></tbody>
@@ -390,10 +392,12 @@ tbody tr:hover td{background:#f8fafc}
         <table class="exp-table">
           <thead><tr>
             <th style="width:28px;text-align:center">#</th>
+            <th class="col-fecha">Fecha incidencia</th>
             <th class="col-num">Nº Expedición *</th>
             <th class="col-dest">Destino</th>
             <th class="col-qty" style="text-align:center">Bultos</th>
             <th class="col-qty" style="text-align:center">Palets</th>
+            <th class="col-qty" style="text-align:center">Peso (kg)</th>
             <th class="col-del"></th>
           </tr></thead>
           <tbody id="exp-rows"></tbody>
@@ -602,10 +606,12 @@ function renderStats() {
   const R = registros.filter(r=>r.fecha===h&&r.estado==='resuelto');
   const bul = P.reduce((s,r)=>s+(r.bultos||0),0);
   const pal = P.reduce((s,r)=>s+(r.palets||0),0);
+  const pes = P.reduce((s,r)=>s+(r.peso||0),0);
   document.getElementById('stats-bar').innerHTML = `
     <div class="stat-card"><div class="stat-icon blue">📋</div><div><div class="stat-num">${P.length}</div><div class="stat-label">Expediciones pendientes</div></div></div>
-    <div class="stat-card"><div class="stat-icon orange">📦</div><div><div class="stat-num">${bul}</div><div class="stat-label">Bultos faltantes hoy</div></div></div>
-    <div class="stat-card"><div class="stat-icon purple">🟦</div><div><div class="stat-num">${pal}</div><div class="stat-label">Palets faltantes hoy</div></div></div>
+    <div class="stat-card"><div class="stat-icon orange">📦</div><div><div class="stat-num">${bul}</div><div class="stat-label">Bultos faltantes</div></div></div>
+    <div class="stat-card"><div class="stat-icon purple">🟦</div><div><div class="stat-num">${pal}</div><div class="stat-label">Palets faltantes</div></div></div>
+    <div class="stat-card"><div class="stat-icon blue">⚖️</div><div><div class="stat-num">${pes>0?pes.toFixed(1):0}</div><div class="stat-label">Kg faltantes</div></div></div>
     <div class="stat-card"><div class="stat-icon green">✅</div><div><div class="stat-num">${R.length}</div><div class="stat-label">Resueltas hoy</div></div></div>`;
 }
 
@@ -759,15 +765,17 @@ function buildChoferPanel(trans, chofer, fecha) {
   const R=registros.filter(r=>r.transId===trans.id&&r.choferId===chofer.id&&r.fecha===fecha&&r.estado==='resuelto');
   const bul=P.reduce((s,r)=>s+(r.bultos||0),0);
   const pal=P.reduce((s,r)=>s+(r.palets||0),0);
+  const pes=P.reduce((s,r)=>s+(r.peso||0),0);
   let badge='';
   if(P.length) badge=`<span class="badge badge-pending">⚠ ${P.length} exp. pendiente${P.length>1?'s':''}</span>`;
   else if(R.length) badge=`<span class="badge badge-resolved">✓ Resuelto</span>`;
   else badge=`<span style="font-size:12px;color:var(--text-muted)">Sin expediciones hoy</span>`;
   let totales='';
-  if(P.length&&(bul||pal)){
+  if(P.length&&(bul||pal||pes)){
     totales=`<span style="font-size:12px;color:var(--text-muted)">`;
     if(bul)totales+=`📦 ${bul} bto${bul!==1?'s':''} `;
-    if(pal)totales+=`🟦 ${pal} pal${pal!==1?'s':''}`;
+    if(pal)totales+=`🟦 ${pal} pal${pal!==1?'s':''} `;
+    if(pes)totales+=`⚖️ ${pes.toFixed(1)} kg`;
     totales+=`</span>`;
   }
   const bid='cp-body-'+chofer.id;
@@ -795,9 +803,11 @@ function buildChoferPanel(trans, chofer, fecha) {
 function buildIncCard(r, isResolved) {
   const cl=isResolved?'resolved':'';
   let pills='';
+  if(r.fecha&&r.fecha!==hoy()) pills+=`<span class="inc-pill pill-fecha">📅 ${fmtF(r.fecha)}</span>`;
   if(r.destino)pills+=`<span class="inc-pill pill-destino">📍 ${esc(r.destino)}</span>`;
   if(r.bultos) pills+=`<span class="inc-pill pill-bultos">📦 ${r.bultos} bulto${r.bultos!==1?'s':''}</span>`;
   if(r.palets) pills+=`<span class="inc-pill pill-palets">🟦 ${r.palets} palet${r.palets!==1?'s':''}</span>`;
+  if(r.peso)   pills+=`<span class="inc-pill pill-peso">⚖️ ${r.peso} kg</span>`;
   const actions=isResolved?'':
     `<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;margin-left:auto">
        <button class="btn btn-success btn-xs" onclick="resolverReg('${esc(r.id)}',true)" title="Recibido">✓</button>
@@ -832,10 +842,12 @@ function addExpRow() {
   tr.id='exp-row-'+n;
   tr.innerHTML=`
     <td style="color:var(--text-muted);font-size:12px;text-align:center;font-weight:600">${n}</td>
+    <td class="col-fecha"><input type="date" id="ef${n}" value="${hoy()}" onkeydown="onExpKey(event,${n},'fecha')"></td>
     <td class="col-num"><input class="exp-num-input" type="text" placeholder="Ej: EXP-00123" autocomplete="off" id="en${n}" onkeydown="onExpKey(event,${n},'num')"></td>
     <td class="col-dest"><input type="text" placeholder="Ej: Madrid, Barcelona…" id="ed${n}" onkeydown="onExpKey(event,${n},'dest')"></td>
     <td class="col-qty"><input class="qty-inp" type="number" placeholder="0" min="0" id="eb${n}" onkeydown="onExpKey(event,${n},'bul')"></td>
     <td class="col-qty"><input class="qty-inp" type="number" placeholder="0" min="0" id="ep${n}" onkeydown="onExpKey(event,${n},'pal')"></td>
+    <td class="col-qty"><input class="qty-inp" type="number" placeholder="0" min="0" step="0.01" id="ew${n}" onkeydown="onExpKey(event,${n},'peso')"></td>
     <td class="col-del"><button class="del-row-btn" onclick="quitarExpRow(${n})" title="Eliminar fila">×</button></td>`;
   document.getElementById('exp-rows').appendChild(tr);
 }
@@ -846,11 +858,11 @@ function quitarExpRow(n) {
 }
 function onExpKey(e,n,col) {
   if(e.key!=='Enter')return; e.preventDefault();
-  if(col==='pal'){
+  if(col==='peso') {
     addExpRow();
-    setTimeout(()=>{const rows=document.querySelectorAll('#exp-rows tr');const last=rows[rows.length-1];if(last){const inp=last.querySelector('.exp-num-input');if(inp)inp.focus();}},40);
+    setTimeout(()=>{const rows=document.querySelectorAll('#exp-rows tr');const last=rows[rows.length-1];if(last){const inp=last.querySelector('input[type="date"]');if(inp)inp.focus();}},40);
   } else {
-    const next={num:`ed${n}`,dest:`eb${n}`,bul:`ep${n}`};
+    const next={fecha:`en${n}`,num:`ed${n}`,dest:`eb${n}`,bul:`ep${n}`,pal:`ew${n}`};
     if(next[col]){const el=document.getElementById(next[col]);if(el)el.focus();}
   }
 }
@@ -868,11 +880,13 @@ async function guardarExpediciones() {
     if(!numEl)return;
     const numExp=(numEl.value||'').trim();
     if(!numExp)return;
+    const fecha=(document.getElementById('ef'+rowId).value||hoy());
     const destino=(document.getElementById('ed'+rowId).value||'').trim();
     const bultos=parseInt(document.getElementById('eb'+rowId).value)||null;
     const palets=parseInt(document.getElementById('ep'+rowId).value)||null;
-    nuevas.push({fecha:hoy(),transId,transNombre:trans.nombre,transEmail:trans.email,
-      choferId,choferNombre:chofer.nombre,numExp,destino,bultos,palets,
+    const peso=parseFloat(document.getElementById('ew'+rowId).value)||null;
+    nuevas.push({fecha,transId,transNombre:trans.nombre,transEmail:trans.email,
+      choferId,choferNombre:chofer.nombre,numExp,destino,bultos,palets,peso,
       estado:'pendiente',fechaResolucion:null});
   });
   if(!nuevas.length){alert('Introduce al menos un número de expedición.');return;}
@@ -936,6 +950,7 @@ function renderCorreos() {
     const total=choferes.reduce((s,c)=>s+c.exps.length,0);
     const bul=choferes.reduce((s,c)=>s+c.exps.reduce((ss,e)=>ss+(e.bultos||0),0),0);
     const pal=choferes.reduce((s,c)=>s+c.exps.reduce((ss,e)=>ss+(e.palets||0),0),0);
+    const pes=choferes.reduce((s,c)=>s+c.exps.reduce((ss,e)=>ss+(e.peso||0),0),0);
     return `
     <div class="correo-card">
       <div class="correo-card-head">
@@ -946,6 +961,7 @@ function renderCorreos() {
             <span>📋 <strong>${total}</strong> exp. pendiente${total>1?'s':''}</span>
             ${bul?`<span>📦 <strong>${bul}</strong> bultos</span>`:''}
             ${pal?`<span>🟦 <strong>${pal}</strong> palets</span>`:''}
+            ${pes?`<span>⚖️ <strong>${pes.toFixed(1)}</strong> kg</span>`:''}
           </div>
         </div>
         <button class="btn btn-primary" onclick="generarCorreo('${esc(g.id)}')">✉️ Generar correo</button>
@@ -956,9 +972,11 @@ function renderCorreos() {
             <div class="correo-chofer-name">👤 ${esc(c.nombre)}</div>
             ${c.exps.map(e=>`<div class="inc-card" style="margin-bottom:5px">
               <span class="inc-num">${esc(e.numExp)}</span>
+              ${e.fecha&&e.fecha!==hoy()?`<span class="inc-pill pill-fecha">📅 ${fmtF(e.fecha)}</span>`:''}
               ${e.destino?`<span class="inc-pill pill-destino">📍 ${esc(e.destino)}</span>`:''}
               ${e.bultos?`<span class="inc-pill pill-bultos">📦 ${e.bultos} bulto${e.bultos!==1?'s':''}</span>`:''}
               ${e.palets?`<span class="inc-pill pill-palets">🟦 ${e.palets} palet${e.palets!==1?'s':''}</span>`:''}
+              ${e.peso?`<span class="inc-pill pill-peso">⚖️ ${e.peso} kg</span>`:''}
             </div>`).join('')}
           </div>`).join('')}
       </div>
@@ -977,21 +995,32 @@ function generarCorreo(transId) {
   const fechaLarga=new Date().toLocaleDateString('es-ES',{day:'2-digit',month:'long',year:'numeric'});
   const fechaCorta=new Date().toLocaleDateString('es-ES');
   const asunto=`Reclamación de albaranes pendientes – ${trans.nombre} – ${fechaCorta}`;
-  let c=`Estimados señores,\n\nNos ponemos en contacto con ustedes desde el departamento de administración de STEF para comunicarles que, a fecha de hoy ${fechaLarga}, tenemos constancia de las siguientes expediciones pendientes de recepción de albarán correspondientes a su empresa:\n\n${'─'.repeat(65)}\n`;
+  let c=`Estimados señores,\n\nNos ponemos en contacto con ustedes desde el departamento de administración de STEF para comunicarles que, a fecha de hoy ${fechaLarga}, tenemos constancia de las siguientes expediciones pendientes de recepción de albarán correspondientes a su empresa:\n\n${'─'.repeat(72)}\n`;
   Object.values(grupos).forEach(ch=>{
     const bT=ch.exps.reduce((s,e)=>s+(e.bultos||0),0);
     const pT=ch.exps.reduce((s,e)=>s+(e.palets||0),0);
+    const wT=ch.exps.reduce((s,e)=>s+(e.peso||0),0);
     c+=`\nCHÓFER: ${ch.nombre}\n`;
-    if(bT||pT){c+=`(Total: `;if(bT)c+=`${bT} bulto${bT!==1?'s':''} `;if(pT)c+=`/ ${pT} palet${pT!==1?'s':''}`;c+=`)\n`;}
+    const resumen=[];
+    if(bT)resumen.push(`${bT} bulto${bT!==1?'s':''}`);
+    if(pT)resumen.push(`${pT} palet${pT!==1?'s':''}`);
+    if(wT)resumen.push(`${wT.toFixed(1)} kg`);
+    if(resumen.length)c+=`(Total pendiente: ${resumen.join(' / ')})\n`;
     c+=`\n`;
-    const W=[22,22,8,8];
-    c+=`  ${'Nº Expedición'.padEnd(W[0])}${'Destino'.padEnd(W[1])}${'Bultos'.padEnd(W[2])}Palets\n`;
-    c+=`  ${'─'.repeat(W[0])}${'─'.repeat(W[1])}${'─'.repeat(W[2])}${'─'.repeat(W[3])}\n`;
+    const W=[10,18,18,7,7,8];
+    c+=`  ${'Fecha'.padEnd(W[0])}${'Nº Expedición'.padEnd(W[1])}${'Destino'.padEnd(W[2])}${'Bultos'.padEnd(W[3])}${'Palets'.padEnd(W[4])}Peso(kg)\n`;
+    c+=`  ${'─'.repeat(W[0])}${'─'.repeat(W[1])}${'─'.repeat(W[2])}${'─'.repeat(W[3])}${'─'.repeat(W[4])}${'─'.repeat(W[5])}\n`;
     ch.exps.forEach(e=>{
-      c+=`  ${(e.numExp||'').slice(0,21).padEnd(W[0])}${(e.destino||'—').slice(0,21).padEnd(W[1])}${String(e.bultos||'—').padEnd(W[2])}${String(e.palets||'—')}\n`;
+      const fec=fmtF(e.fecha||hoy()).padEnd(W[0]);
+      const num=(e.numExp||'').slice(0,17).padEnd(W[1]);
+      const dest=(e.destino||'—').slice(0,17).padEnd(W[2]);
+      const bul=String(e.bultos||'—').padEnd(W[3]);
+      const pal=String(e.palets||'—').padEnd(W[4]);
+      const pes=String(e.peso||'—');
+      c+=`  ${fec}${num}${dest}${bul}${pal}${pes}\n`;
     });
   });
-  c+=`\n${'─'.repeat(65)}\n\nLes rogamos que, a la mayor brevedad posible, procedan a la revisión de las expediciones indicadas y nos remitan los documentos originales correspondientes o, en su defecto, nos comuniquen el motivo por el que dichos albaranes no han sido recibidos en nuestras instalaciones.\n\nPara cualquier consulta o aclaración, no duden en ponerse en contacto con nuestro departamento de administración.\n\nAgradeciendo de antemano su colaboración y quedando a su disposición,\nreciban un cordial saludo.\n\nAtentamente,\n\nDepartamento de Administración\nSTEF`;
+  c+=`\n${'─'.repeat(72)}\n\nLes rogamos que, a la mayor brevedad posible, procedan a la revisión de las expediciones indicadas y nos remitan los documentos originales correspondientes o, en su defecto, nos comuniquen el motivo por el que dichos albaranes no han sido recibidos en nuestras instalaciones.\n\nPara cualquier consulta o aclaración, no duden en ponerse en contacto con nuestro departamento de administración.\n\nAgradeciendo de antemano su colaboración y quedando a su disposición,\nreciban un cordial saludo.\n\nAtentamente,\n\nDepartamento de Administración\nSTEF`;
   emailActual={para:trans.email,asunto,cuerpo:c};
   document.getElementById('em-meta').innerHTML=`
     <div class="email-meta-row"><span class="email-meta-key">Para:</span><span>${esc(trans.email)}</span></div>
@@ -1026,16 +1055,18 @@ function renderHistorial() {
   if(dF)lista=lista.filter(r=>r.fecha>=dF);
   if(hF)lista=lista.filter(r=>r.fecha<=hF);
   const tbody=document.getElementById('hist-tbody');
-  if(!lista.length){tbody.innerHTML=`<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text-muted)">Sin registros con los filtros aplicados.</td></tr>`;return;}
+  if(!lista.length){tbody.innerHTML=`<tr><td colspan="11" style="text-align:center;padding:40px;color:var(--text-muted)">Sin registros con los filtros aplicados.</td></tr>`;return;}
   tbody.innerHTML=lista.map(r=>`
     <tr>
-      <td style="white-space:nowrap;font-size:13px">${fmtF(r.fecha)}</td>
+      <td style="white-space:nowrap;font-size:12px;color:var(--text-muted)">${fmtF(hoy())}</td>
+      <td style="white-space:nowrap;font-size:13px;font-weight:600">${fmtF(r.fecha)}</td>
       <td style="white-space:nowrap">${esc(r.transNombre)}</td>
       <td style="white-space:nowrap">${esc(r.choferNombre)}</td>
       <td><span style="font-family:'Courier New',monospace;font-weight:700;font-size:13px;color:${r.estado==='resuelto'?'#166534':'#1d4ed8'};background:${r.estado==='resuelto'?'#f0fdf4':'#eff6ff'};border:1px solid ${r.estado==='resuelto'?'#bbf7d0':'#bfdbfe'};padding:2px 8px;border-radius:4px">${esc(r.numExp)}</span></td>
       <td>${r.destino?`<span class="inc-pill pill-destino" style="margin:0">📍 ${esc(r.destino)}</span>`:'<span style="color:var(--text-muted)">—</span>'}</td>
       <td style="text-align:center">${r.bultos?`<span class="inc-pill pill-bultos" style="margin:0">📦 ${r.bultos}</span>`:'<span style="color:var(--text-muted)">—</span>'}</td>
       <td style="text-align:center">${r.palets?`<span class="inc-pill pill-palets" style="margin:0">🟦 ${r.palets}</span>`:'<span style="color:var(--text-muted)">—</span>'}</td>
+      <td style="text-align:center">${r.peso?`<span class="inc-pill pill-peso" style="margin:0">⚖️ ${r.peso} kg</span>`:'<span style="color:var(--text-muted)">—</span>'}</td>
       <td>${r.estado==='pendiente'?`<span class="badge badge-pending">⏳ Pendiente</span>`:`<span class="badge badge-resolved">✅ Resuelto</span>`}</td>
       <td style="text-align:right;white-space:nowrap">
         ${r.estado==='pendiente'?`<button class="btn btn-success btn-xs" style="margin-right:4px" onclick="resolverReg('${r.id}',false)">✓</button>`:''}
