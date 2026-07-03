@@ -321,6 +321,25 @@ tbody tr:hover td{background:#f8fafc}
         <div class="form-group"><label class="form-label">Hasta</label><input type="date" class="form-input" id="hist-hasta"></div>
         <div class="form-group" style="min-width:auto;flex:0"><label class="form-label">&nbsp;</label><button class="btn btn-primary" onclick="renderHistorial()">Filtrar</button></div>
       </div>
+      <div class="filter-bar" style="margin-top:-8px">
+        <div class="form-group" style="flex:2;min-width:200px">
+          <label class="form-label">🔍 Buscar destino <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:10px;color:#9ca3af">(búsqueda aproximada — tolera errores tipográficos)</span></label>
+          <div style="position:relative">
+            <input type="text" class="form-input" id="hist-destino" placeholder="Ej: musgrave, dublin, carrefour…" oninput="renderHistorial()" autocomplete="off" style="padding-right:80px">
+            <span id="fuzzy-badge" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;display:none"></span>
+          </div>
+        </div>
+        <div class="form-group" style="min-width:200px">
+          <label class="form-label">Ordenar por</label>
+          <select class="form-select" id="hist-orden" onchange="renderHistorial()">
+            <option value="fecha-desc">📅 Fecha (más reciente primero)</option>
+            <option value="peso-desc">⚖️ Peso (mayor a menor)</option>
+            <option value="peso-asc">⚖️ Peso (menor a mayor)</option>
+            <option value="bultos-desc">📦 Bultos (mayor a menor)</option>
+            <option value="palets-desc">🟦 Palets (mayor a menor)</option>
+          </select>
+        </div>
+      </div>
       <div class="card">
         <div class="table-wrap">
           <table>
@@ -438,6 +457,54 @@ tbody tr:hover td{background:#f8fafc}
     <div class="modal-header"><div class="modal-title" id="conf-title">Confirmar</div></div>
     <div class="modal-body"><p id="conf-msg" style="font-size:14px;color:var(--text-muted);line-height:1.6"></p></div>
     <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('modal-confirm')">Cancelar</button><button class="btn btn-danger" id="conf-btn">Confirmar</button></div>
+  </div>
+</div>
+
+<!-- MODAL EDITAR EXPEDICIÓN -->
+<div id="modal-edit-reg" class="modal-overlay" style="display:none" onclick="overlayClose(event,'modal-edit-reg')">
+  <div class="modal" style="width:560px">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">✏️ Editar expedición</div>
+        <div id="er-info" style="font-size:12px;color:var(--text-muted);margin-top:3px"></div>
+      </div>
+      <button class="btn btn-ghost" onclick="closeModal('modal-edit-reg')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="er-id">
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Fecha incidencia</label>
+          <input type="date" class="form-input" id="er-fecha">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nº Expedición *</label>
+          <input type="text" class="form-input" id="er-numexp" placeholder="EXP-00123" autocomplete="off">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Destino</label>
+        <input type="text" class="form-input" id="er-destino" placeholder="Ej: Madrid, Dublin, Cork…" autocomplete="off">
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Bultos</label>
+          <input type="number" class="form-input" id="er-bultos" min="0" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Palets</label>
+          <input type="number" class="form-input" id="er-palets" min="0" placeholder="0">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Peso (kg)</label>
+        <input type="number" class="form-input" id="er-peso" min="0" step="0.01" placeholder="0.00">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-edit-reg')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarEdicion()">💾 Guardar cambios</button>
+    </div>
   </div>
 </div>
 
@@ -808,11 +875,15 @@ function buildIncCard(r, isResolved) {
   if(r.bultos) pills+=`<span class="inc-pill pill-bultos">📦 ${r.bultos} bulto${r.bultos!==1?'s':''}</span>`;
   if(r.palets) pills+=`<span class="inc-pill pill-palets">🟦 ${r.palets} palet${r.palets!==1?'s':''}</span>`;
   if(r.peso)   pills+=`<span class="inc-pill pill-peso">⚖️ ${r.peso} kg</span>`;
-  const actions=isResolved?'':
-    `<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;margin-left:auto">
-       <button class="btn btn-success btn-xs" onclick="resolverReg('${esc(r.id)}',true)" title="Recibido">✓</button>
-       <button class="inc-del" onclick="eliminarReg('${esc(r.id)}',true)" title="Eliminar">×</button>
-     </div>`;
+  const actions = isResolved
+    ? `<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;margin-left:auto">
+         <button class="btn btn-ghost btn-xs" onclick="editarReg('${esc(r.id)}')" title="Editar">✏️</button>
+       </div>`
+    : `<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;margin-left:auto">
+         <button class="btn btn-ghost btn-xs" onclick="editarReg('${esc(r.id)}')" title="Editar">✏️</button>
+         <button class="btn btn-success btn-xs" onclick="resolverReg('${esc(r.id)}',true)" title="Marcar recibido">✓</button>
+         <button class="inc-del" onclick="eliminarReg('${esc(r.id)}',true)" title="Eliminar">×</button>
+       </div>`;
   return `<div class="inc-card ${cl}"><span class="inc-num">${esc(r.numExp)}</span>${pills}${actions}</div>`;
 }
 
@@ -901,6 +972,36 @@ async function guardarExpediciones() {
     closeModal('modal-exp');
     toast(`☁️ ${nuevas.length} expedición${nuevas.length>1?'es':''} guardada${nuevas.length>1?'s':''} en la nube`);
   } catch(e){ toast('⚠️ Error al guardar: '+e.message); }
+}
+function editarReg(id) {
+  const r=registros.find(x=>x.id===id);
+  if(!r)return;
+  document.getElementById("er-id").value=r.id;
+  document.getElementById("er-fecha").value=r.fecha||hoy();
+  document.getElementById("er-numexp").value=r.numExp||"";
+  document.getElementById("er-destino").value=r.destino||"";
+  document.getElementById("er-bultos").value=r.bultos!=null?r.bultos:"";
+  document.getElementById("er-palets").value=r.palets!=null?r.palets:"";
+  document.getElementById("er-peso").value=r.peso!=null?r.peso:"";
+  document.getElementById("er-info").textContent="🚛 "+r.transNombre+"  ·  👤 "+r.choferNombre;
+  openModal("modal-edit-reg");
+  setTimeout(()=>document.getElementById("er-numexp").focus(),80);
+}
+async function guardarEdicion() {
+  const id=document.getElementById("er-id").value;
+  const numExp=document.getElementById("er-numexp").value.trim();
+  if(!numExp){alert("El número de expedición es obligatorio.");return;}
+  const fecha=document.getElementById("er-fecha").value||hoy();
+  const destino=document.getElementById("er-destino").value.trim();
+  const bultos=parseInt(document.getElementById("er-bultos").value)||null;
+  const palets=parseInt(document.getElementById("er-palets").value)||null;
+  const peso=parseFloat(document.getElementById("er-peso").value)||null;
+  try{
+    showSaving();
+    await db.collection("registros").doc(id).update({numExp,fecha,destino,bultos,palets,peso});
+    closeModal("modal-edit-reg");
+    toast("✅ Expedición actualizada");
+  }catch(e){toast("⚠️ Error: "+e.message);}
 }
 async function resolverReg(id, refresh) {
   try {
@@ -1044,16 +1145,81 @@ function abrirMailto() {
 /* ══════════════════════════
    MÓDULO 4 — HISTORIAL
 ══════════════════════════ */
+/* ── BÚSQUEDA APROXIMADA (FUZZY) ── */
+function normalizar(s) {
+  return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+}
+function levenshtein(a, b) {
+  if (!a) return b.length;
+  if (!b) return a.length;
+  const dp = Array.from({length:a.length+1}, (_,i)=>
+    Array.from({length:b.length+1}, (_,j)=> i===0?j : j===0?i : 0)
+  );
+  for (let i=1;i<=a.length;i++)
+    for (let j=1;j<=b.length;j++)
+      dp[i][j] = a[i-1]===b[j-1] ? dp[i-1][j-1] : 1+Math.min(dp[i-1][j],dp[i][j-1],dp[i-1][j-1]);
+  return dp[a.length][b.length];
+}
+function fuzzyMatch(query, texto) {
+  const q = normalizar(query);
+  const t = normalizar(texto);
+  if (!q) return { match: true, exact: true };
+  if (!t) return { match: false, exact: false };
+  if (t.includes(q)) return { match: true, exact: true };
+  // Comprobar cada palabra del texto
+  const palabras = t.split(/[\s,\-\/\\]+/).filter(Boolean);
+  const umbral = Math.max(1, Math.floor(q.length * 0.38));
+  const aprox = palabras.some(p => {
+    if (Math.abs(p.length - q.length) > umbral + 1) return false;
+    return levenshtein(q, p) <= umbral;
+  }) || levenshtein(q, t.slice(0, q.length + 3)) <= umbral;
+  return { match: aprox, exact: false };
+}
+
 function renderHistorial() {
   const tF=document.getElementById('hist-trans').value;
   const eF=document.getElementById('hist-estado').value;
   const dF=document.getElementById('hist-desde').value;
   const hF=document.getElementById('hist-hasta').value;
-  let lista=[...registros].sort((a,b)=>b.fecha.localeCompare(a.fecha)||b.id.localeCompare(a.id));
+  const destQ=(document.getElementById('hist-destino').value||'').trim();
+  const orden=(document.getElementById('hist-orden').value)||'fecha-desc';
+
+  let lista=[...registros];
   if(tF)lista=lista.filter(r=>r.transId===tF);
   if(eF)lista=lista.filter(r=>r.estado===eF);
   if(dF)lista=lista.filter(r=>r.fecha>=dF);
   if(hF)lista=lista.filter(r=>r.fecha<=hF);
+
+  // Filtro fuzzy por destino
+  let usaFuzzy = false;
+  if (destQ) {
+    lista = lista.filter(r => {
+      const res = fuzzyMatch(destQ, r.destino||'');
+      if (res.match && !res.exact) usaFuzzy = true;
+      return res.match;
+    });
+  }
+
+  // Badge de búsqueda aproximada
+  const badge = document.getElementById('fuzzy-badge');
+  if (destQ && lista.length > 0) {
+    badge.style.display = 'inline';
+    badge.textContent = usaFuzzy ? `~${lista.length} aprox.` : `${lista.length} exactas`;
+    badge.style.color = usaFuzzy ? '#d97706' : '#059669';
+  } else if (destQ && lista.length === 0) {
+    badge.style.display = 'inline';
+    badge.textContent = 'Sin resultados';
+    badge.style.color = '#dc2626';
+  } else {
+    badge.style.display = 'none';
+  }
+
+  // Ordenación
+  if(orden==='fecha-desc') lista.sort((a,b)=>b.fecha.localeCompare(a.fecha)||b.id.localeCompare(a.id));
+  else if(orden==='peso-desc')   lista.sort((a,b)=>(b.peso||0)-(a.peso||0));
+  else if(orden==='peso-asc')    lista.sort((a,b)=>(a.peso||0)-(b.peso||0));
+  else if(orden==='bultos-desc') lista.sort((a,b)=>(b.bultos||0)-(a.bultos||0));
+  else if(orden==='palets-desc') lista.sort((a,b)=>(b.palets||0)-(a.palets||0));
   const tbody=document.getElementById('hist-tbody');
   if(!lista.length){tbody.innerHTML=`<tr><td colspan="11" style="text-align:center;padding:40px;color:var(--text-muted)">Sin registros con los filtros aplicados.</td></tr>`;return;}
   tbody.innerHTML=lista.map(r=>`
@@ -1069,6 +1235,7 @@ function renderHistorial() {
       <td style="text-align:center">${r.peso?`<span class="inc-pill pill-peso" style="margin:0">⚖️ ${r.peso} kg</span>`:'<span style="color:var(--text-muted)">—</span>'}</td>
       <td>${r.estado==='pendiente'?`<span class="badge badge-pending">⏳ Pendiente</span>`:`<span class="badge badge-resolved">✅ Resuelto</span>`}</td>
       <td style="text-align:right;white-space:nowrap">
+        <button class="btn btn-ghost btn-xs" style="margin-right:2px" onclick="editarReg('${r.id}')" title="Editar">✏️</button>
         ${r.estado==='pendiente'?`<button class="btn btn-success btn-xs" style="margin-right:4px" onclick="resolverReg('${r.id}',false)">✓</button>`:''}
         <button class="btn btn-ghost btn-xs" onclick="confirmar('Eliminar registro','¿Eliminar este registro de la nube?',()=>eliminarReg('${r.id}',false))">🗑</button>
       </td>
@@ -1096,7 +1263,7 @@ function confirmar(titulo,msg,cb){
   openModal('modal-confirm');
 }
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape')['modal-trans','modal-chofer','modal-exp','modal-email','modal-confirm'].forEach(closeModal);
+  if(e.key==='Escape')['modal-trans','modal-chofer','modal-exp','modal-email','modal-confirm','modal-edit-reg'].forEach(closeModal);
 });
 
 /* ── ARRANQUE ── */
